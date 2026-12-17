@@ -9,6 +9,8 @@
 
 #include <sal/config.h>
 
+#include <optional>
+
 #include <xmloff/xmlexp.hxx>
 #include <xmloff/xmlnamespace.hxx>
 #include <xmloff/xmlpythonexport.hxx>
