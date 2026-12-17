@@ -76,6 +76,15 @@ void SwView::GetState(SfxItemSet &rSet)
     {
         switch(nWhich)
         {
+            case FN_PAGE_THUMBNAILS:
+                // Leave the close command available if the panel was opened before changing views.
+                if ((comphelper::LibreOfficeKit::isActive()
+                     || m_pWrtShell->GetViewOptions()->getBrowseMode())
+                    && !GetViewFrame().HasChildWindow(nWhich))
+                    rSet.DisableItem(nWhich);
+                else
+                    rSet.Put(SfxBoolItem(nWhich, GetViewFrame().HasChildWindow(nWhich)));
+                break;
             case SID_ZOOM_IN:
             case SID_ZOOM_OUT:
             {

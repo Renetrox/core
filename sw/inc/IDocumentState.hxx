@@ -20,6 +20,7 @@
 #pragma once
 
 #include <config_collab.h>
+#include <sal/types.h>
 
 #if ENABLE_YRS
 #include <com/sun/star/uno/Any.h>
@@ -44,6 +45,9 @@ public:
     /** Changes of document?
     */
     virtual bool IsModified() const = 0;
+
+    // Monotonic revision of document edits, including repeated edits while modified.
+    virtual sal_uInt64 GetModificationSerial() const = 0;
 
     virtual bool IsInCallModified() const = 0;
 

@@ -18,6 +18,11 @@
 
 interface BaseTextEditView
 {
+    FN_PAGE_THUMBNAILS
+    [
+        ExecMethod = Execute ;
+        StateMethod = GetState ;
+    ]
     SID_ZOOM_IN
     [
         ExecMethod = Execute ;

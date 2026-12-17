@@ -1779,6 +1779,7 @@ void DocumentStateManager::SetModified()
     if (!IsEnableSetModified())
         return;
 
+    ++mnModificationSerial;
     m_rDoc.GetDocumentLayoutManager().ClearSwLayouterEntries();
     mbModified = true;
     m_rDoc.GetDocumentStatisticsManager().SetDocStatModified( true );

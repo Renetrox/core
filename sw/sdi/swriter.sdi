@@ -662,6 +662,23 @@ SfxVoidItem CommentChangeTracking FN_REDLINE_COMMENT
     GroupId = SfxGroupId::Insert;
 ]
 
+SfxBoolItem PageThumbnails FN_PAGE_THUMBNAILS
+
+[
+    AutoUpdate = TRUE,
+    FastCall = FALSE,
+    ReadOnlyDoc = TRUE,
+    Toggle = TRUE,
+    Container = FALSE,
+    RecordAbsolute = FALSE,
+    RecordPerSet;
+
+    AccelConfig = TRUE,
+    MenuConfig = TRUE,
+    ToolBoxConfig = TRUE,
+    GroupId = SfxGroupId::View;
+]
+
 SfxBoolItem ControlCodes FN_VIEW_META_CHARS
 
 [

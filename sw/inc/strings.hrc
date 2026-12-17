@@ -285,6 +285,7 @@
 #define STR_REGION_DEFNAME                      NC_("STR_REGION_DEFNAME", "Section")
 #define STR_NUMRULE_DEFNAME                     NC_("STR_NUMRULE_DEFNAME", "Numbering")
 #define STR_EMPTYPAGE                           NC_("STR_EMPTYPAGE", "blank page")
+#define STR_PAGE_THUMBNAILS                     NC_("STR_PAGE_THUMBNAILS", "Page Thumbnails")
 #define STR_ABSTRACT_TITLE                      NC_("STR_ABSTRACT_TITLE", "Abstract: ")
 #define STR_FDLG_TEMPLATE_NAME                  NC_("STR_FDLG_TEMPLATE_NAME", "separated by: ")
 #define STR_FDLG_OUTLINE_LEVEL                  NC_("STR_FDLG_OUTLINE_LEVEL", "Outline: Level ")

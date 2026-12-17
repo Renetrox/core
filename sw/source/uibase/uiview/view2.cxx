@@ -638,6 +638,24 @@ void SwView::Execute(SfxRequest &rReq)
     bool bIgnore = false;
     switch( nSlot )
     {
+        case FN_PAGE_THUMBNAILS:
+        {
+            if ((comphelper::LibreOfficeKit::isActive()
+                 || m_pWrtShell->GetViewOptions()->getBrowseMode())
+                && !GetViewFrame().HasChildWindow(nSlot))
+            {
+                rReq.Ignore();
+                return;
+            }
+            auto& rFrame = GetViewFrame();
+            const SfxPoolItem* pValue = nullptr;
+            if (pArgs && pArgs->GetItemState(nSlot, false, &pValue) == SfxItemState::SET)
+                rFrame.SetChildWindow(nSlot, static_cast<const SfxBoolItem*>(pValue)->GetValue());
+            else
+                rFrame.ToggleChildWindow(nSlot);
+            rFrame.GetBindings().Invalidate(nSlot);
+            break;
+        }
         case SID_CREATE_SW_DRAWVIEW:
             m_pWrtShell->getIDocumentDrawModelAccess().GetOrCreateDrawModel();
             break;

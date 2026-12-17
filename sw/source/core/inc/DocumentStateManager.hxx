@@ -48,6 +48,7 @@ public:
     void SetModified() override;
     void ResetModified() override;
     bool IsModified() const override;
+    sal_uInt64 GetModificationSerial() const override { return mnModificationSerial; }
     bool IsEnableSetModified() const override;
     void SetEnableSetModified(bool bEnableSetModified) override;
     bool IsInCallModified() const override;
@@ -62,6 +63,7 @@ private:
     DocumentStateManager& operator=(DocumentStateManager const&) = delete;
 
     SwDoc& m_rDoc;
+    sal_uInt64 mnModificationSerial = 0;
 
     bool mbEnableSetModified; //< FALSE: changing document modification status (temporarily) locked
     bool mbModified      ;    //< TRUE: document has changed.

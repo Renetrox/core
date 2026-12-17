@@ -233,6 +233,7 @@
       <menu:menuitem menu:id=".uno:ViewSidebarStyles" menu:style="text"/>
       <menu:menuitem menu:id=".uno:Gallery" menu:style="text"/>
       <menu:menuitem menu:id=".uno:Navigator" menu:style="text"/>
+      <menu:menuitem menu:id=".uno:PageThumbnails" menu:style="text"/>
       <menu:menuitem menu:id=".uno:ViewDataSourceBrowser" menu:style="text"/>
       <menu:menuseparator/>
       <menu:menuitem menu:id=".uno:FullScreen" menu:style="text"/>
