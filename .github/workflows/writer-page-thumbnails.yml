@@ -47,6 +47,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ci-logs
+          # Checkout sets this only in its temporary HOME; trust this exact mount.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse HEAD | tee ci-logs/revision.txt
           df -h
           {
