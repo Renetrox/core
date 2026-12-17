@@ -1,5 +1,6 @@
-# Experimental Writer-only compilation for tdf#94175. No release/install.
-name: Writer thumbnails - native compile
+# Experimental desktop build and smoke test for tdf#94175.
+# The Debian 12 container is intentional: test on the user's distro baseline.
+name: Writer thumbnails - Debian 12 desktop
 
 on:
   push:
@@ -15,37 +16,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  compile-writer:
+  desktop:
     if: github.repository == 'Renetrox/core'
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    container:
+      image: debian:12
+    timeout-minutes: 355
     env:
       DEBIAN_FRONTEND: noninteractive
-      CC: gcc-13
-      CXX: g++-13
-    steps:
-      - name: Reclaim disk on disposable runner
+      CC: clang-19
+      CXX: clang++-19
+      container: docker
+    defaults:
+      run:
         shell: bash
+    steps:
+      - name: Prepare Debian 12
         run: |
+          cat /etc/os-release
           df -h
-          # Only preinstalled SDKs unrelated to this job on a hosted runner.
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell
-          df -h
-
+          sed -i -E 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
+          apt-get update
+          apt-get -y --no-install-recommends install git ca-certificates
       - name: Checkout experimental source
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
           persist-credentials: false
-
-      - name: Check patched files and available resources
-        shell: bash
+      - name: Verify source and install build prerequisites
         run: |
+          set -o pipefail
           mkdir -p ci-logs
           git rev-parse HEAD | tee ci-logs/revision.txt
-          git status --short
-          free -h
           df -h
+          {
+            apt-get -y --no-install-recommends build-dep libreoffice
+            apt-get -y --no-install-recommends install clang-19 lld-19 build-essential autoconf automake libtool make pkg-config gperf bison flex nasm zip unzip python3 python3-dev python-is-python3 python3-lxml python3-pyatspi libgtk-3-dev libfontconfig1-dev libxrandr-dev libkrb5-dev libcups2-dev libxslt1-dev xsltproc libxml2-utils cmake ninja-build curl wget zstd file gettext procps xvfb xauth xdotool openbox dbus-x11 at-spi2-core imagemagick fonts-dejavu-core
+            apt-get clean
+            clang-19 --version
+            clang++-19 --version
+            ldd --version
+            python3 --version
+            free -h
+            df -h
+          } 2>&1 | tee ci-logs/dependencies.log
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           for path in (
@@ -56,54 +70,294 @@ jobs:
               ET.parse(path)
               print('Valid XML:', path)
           PY
-
-      - name: Install Linux build prerequisites
-        shell: bash
-        run: |
-          set -o pipefail
-          {
-            if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
-              sudo sed -i -E 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
-            else
-              grep -hE '^deb[[:space:]]' /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null |
-                sed -E 's/^deb[[:space:]]/deb-src /' |
-                sudo tee /etc/apt/sources.list.d/libreoffice-build-sources.list >/dev/null
-            fi
-            sudo apt-get update
-            sudo apt-get -y --no-install-recommends build-dep libreoffice
-            sudo apt-get -y --no-install-recommends install gcc-13 g++-13 build-essential autoconf automake libtool make pkg-config ccache gperf bison flex nasm zip unzip python3 python3-dev libgtk-3-dev libfontconfig1-dev libxrandr-dev libkrb5-dev libcups2-dev libxslt1-dev xsltproc libxml2-utils
-            sudo apt-get clean
-            gcc-13 --version
-            g++-13 --version
-            df -h
-          } 2>&1 | tee ci-logs/dependencies.log
-
-      - name: Configure minimal desktop build
-        shell: bash
+      - name: Configure full desktop
         run: |
           set -o pipefail
           ./autogen.sh --without-java --disable-odk --without-help --disable-skia \
             --disable-gtk4 --disable-qt5 --disable-qt6 --disable-kf5 --disable-kf6 \
-            --disable-gtk3-kde5 --disable-ccache --with-parallelism=3 \
+            --disable-gtk3-kde5 --disable-ccache --disable-compiler-plugins \
+            --enable-python=system --with-parallelism=3 \
             2>&1 | tee ci-logs/configure.log
           df -h
-
-      - name: Compile Writer and prerequisite modules
-        shell: bash
-        timeout-minutes: 300
+      - name: Compile complete desktop (not just Writer library)
+        timeout-minutes: 315
         run: |
           set -o pipefail
-          make -j3 sw.allbuild 2>&1 | tee ci-logs/writer-build.log
+          make -j3 build 2>&1 | tee ci-logs/desktop-build.log
+          test -x instdir/program/soffice
+          test -f instdir/program/libswlo.so
           df -h
 
-      - name: Retain build diagnostics
+      - name: Package relocatable experimental build
+        run: |
+          set -euo pipefail
+          mkdir -p artifact
+          find instdir -type l -ls > ci-logs/symlinks.txt
+          # Keep permissions and relative symlinks in the tar archive.
+          tar -I 'zstd -T2 -5' -cf artifact/writer-page-thumbnails-debian12-amd64.tar.zst -C instdir .
+          (cd artifact && sha256sum *.tar.zst > SHA256SUMS)
+          cat > artifact/LEEME.txt <<'EOF'
+          LibreOffice experimental - Writer Page Thumbnails (tdf#94175)
+          Compilado para Debian 12 x86_64, interfaz GTK3/X11.
+          No sustituye el LibreOffice del sistema. No usar con documentos originales importantes.
+          Extraiga el .tar.zst en una carpeta propia. Desde esa carpeta:
+            ./program/soffice "-env:UserInstallation=file:///tmp/lo-writer-thumbnails-test-$UID" --writer
+          Abra un documento de prueba. Menú View > Page Thumbnails (interfaz inglesa).
+          Consulte el resultado del smoke test y sus capturas en los diagnósticos de Actions.
+          Si faltan bibliotecas del sistema, no instale ni sustituya archivos de /usr/lib manualmente.
+          EOF
+          mkdir -p "$RUNNER_TEMP/writer-bundle"
+          tar --zstd -xf artifact/writer-page-thumbnails-debian12-amd64.tar.zst -C "$RUNNER_TEMP/writer-bundle"
+          export LO_PROGRAM="$RUNNER_TEMP/writer-bundle/program"
+          export LD_LIBRARY_PATH="$LO_PROGRAM"
+          (ldd "$LO_PROGRAM/soffice.bin"; ldd "$LO_PROGRAM/libswlo.so"; ldd "$LO_PROGRAM/libvclplug_gtk3lo.so") > ci-logs/runtime-libraries.txt
+          if grep 'not found' ci-logs/runtime-libraries.txt; then
+            echo 'Missing shared runtime library'
+            exit 1
+          fi
+          "$LO_PROGRAM/soffice" --headless "-env:UserInstallation=file://$RUNNER_TEMP/lo-version-profile" --version | tee ci-logs/version.txt
+
+      - name: Upload desktop build for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: writer-page-thumbnails-debian12-amd64
+          path: artifact/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Smoke test of packed Writer under Xvfb
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          export LO_PROGRAM="$RUNNER_TEMP/writer-bundle/program"
+          export PYTHONPATH="$LO_PROGRAM"
+          export LD_LIBRARY_PATH="$LO_PROGRAM"
+          export URE_BOOTSTRAP="vnd.sun.star.pathname:$LO_PROGRAM/fundamentalrc"
+          export SAL_USE_VCLPLUGIN=gtk3
+          export NO_AT_BRIDGE=0
+          export GTK_MODULES=gail:atk-bridge
+          export LANG=C.UTF-8
+          cat > "$RUNNER_TEMP/smoke.py" <<'PY'
+          import os
+          import pathlib
+          import subprocess
+          import time
+          import zipfile
+          import uno
+          import unohelper
+          from com.sun.star.frame import XStatusListener
+
+          logs = pathlib.Path("ci-logs").resolve()
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          docpath = tmp / "writer-thumbnail-test.odt"
+          # Generate a synthetic 12-page document, not the user's private DOCX.
+          paragraphs = "".join(
+              '<text:p text:style-name="%s">PAGE %d - THUMBNAIL TEST</text:p>'
+              '<text:p>Sample text for checking the native page preview.</text:p>'
+              '<text:p>Page-specific heading and text.</text:p>' %
+              ("Heading" if i == 1 else "NewPage", i)
+              for i in range(1, 13))
+          content = '''<?xml version="1.0" encoding="UTF-8"?>
+          <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+            xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+            xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+            xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">
+          <office:automatic-styles>
+            <style:style style:name="Heading" style:family="paragraph">
+              <style:text-properties fo:font-size="28pt" fo:font-weight="bold"/>
+            </style:style>
+            <style:style style:name="NewPage" style:family="paragraph">
+              <style:paragraph-properties fo:break-before="page"/>
+              <style:text-properties fo:font-size="28pt" fo:font-weight="bold"/>
+            </style:style>
+          </office:automatic-styles>
+          <office:body><office:text>''' + paragraphs + '''</office:text></office:body>
+          </office:document-content>'''
+          manifest = '''<?xml version="1.0" encoding="UTF-8"?>
+          <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
+          <manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+          <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+          </manifest:manifest>'''
+          with zipfile.ZipFile(docpath, "w") as z:
+              z.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+              z.writestr("content.xml", content)
+              z.writestr("META-INF/manifest.xml", manifest)
+
+          class Listener(unohelper.Base, XStatusListener):
+              def __init__(self):
+                  self.state = None
+                  self.enabled = False
+              def statusChanged(self, event):
+                  self.state = event.State
+                  self.enabled = event.IsEnabled
+              def disposing(self, event):
+                  pass
+
+          def screenshot(name):
+              subprocess.run(["import", "-window", "root", str(logs / name)], check=True)
+
+          def wait_until(fn, desc, seconds=20):
+              deadline = time.monotonic() + seconds
+              while time.monotonic() < deadline:
+                  if fn():
+                      return
+                  time.sleep(.25)
+              raise AssertionError(desc)
+
+          pipe = "writer_thumbnails_smoke_" + str(os.getpid())
+          profile = uno.systemPathToFileUrl(str(tmp / "lo-smoke-profile"))
+          with open(logs / "office-stdout.log", "w") as out:
+              office = subprocess.Popen(
+                  [os.environ["LO_PROGRAM"] + "/soffice", "-env:UserInstallation=" + profile,
+                   "--norestore", "--nodefault", "--nologo", "--nofirststartwizard",
+                   "--accept=pipe,name=" + pipe + ";urp;StarOffice.ServiceManager"],
+                  stdout=out, stderr=subprocess.STDOUT)
+              desktop = None
+              doc = None
+              try:
+                  resolver = uno.getComponentContext().ServiceManager.createInstanceWithContext(
+                      "com.sun.star.bridge.UnoUrlResolver", uno.getComponentContext())
+                  remote = None
+                  for _ in range(100):
+                      if office.poll() is not None:
+                          raise RuntimeError("LibreOffice exited before UNO connected")
+                      try:
+                          remote = resolver.resolve("uno:pipe,name=" + pipe +
+                                                    ";urp;StarOffice.ComponentContext")
+                          break
+                      except Exception:
+                          time.sleep(.3)
+                  assert remote is not None, "UNO connection timed out"
+                  sm = remote.ServiceManager
+                  desktop = sm.createInstanceWithContext("com.sun.star.frame.Desktop", remote)
+                  doc = desktop.loadComponentFromURL(uno.systemPathToFileUrl(str(docpath)),
+                                                     "_blank", 0, ())
+                  assert doc is not None, "Could not open synthetic ODT"
+                  ctl = doc.getCurrentController()
+                  frame = ctl.getFrame()
+                  frame.getContainerWindow().setPosSize(0, 0, 1260, 860, 15)
+                  frame.getContainerWindow().setVisible(True)
+                  cursor = ctl.getViewCursor()
+                  cursor.jumpToLastPage()
+                  assert cursor.getPage() == 12, "Synthetic document must contain 12 pages"
+                  cursor.jumpToFirstPage()
+
+                  url = uno.createUnoStruct("com.sun.star.util.URL")
+                  url.Complete = ".uno:PageThumbnails"
+                  transformer = sm.createInstanceWithContext("com.sun.star.util.URLTransformer", remote)
+                  _, url = transformer.parseStrict(url)
+                  dispatch = frame.queryDispatch(url, "", 0)
+                  assert dispatch is not None, "PageThumbnails not registered"
+                  listener = Listener()
+                  dispatch.addStatusListener(listener, url)
+                  def panel_open():
+                      return listener.enabled and listener.state is True
+                  def panel_closed():
+                      return listener.enabled and listener.state is False
+                  wait_until(panel_closed, "Panel should start closed")
+                  dispatch.dispatch(url, ())
+                  wait_until(panel_open, "Panel did not report an open state")
+                  time.sleep(4)
+                  screenshot("01-panel-open.png")
+                  print("PASS: native command registered and panel open", flush=True)
+
+                  # Confirm click navigation when GTK exposes the page tree via AT-SPI.
+                  # If accessibility cannot locate the widget, record that as untested.
+                  try:
+                      import pyatspi
+                      def nodes(root, depth=0):
+                          if depth > 20:
+                              return
+                          yield root
+                          try:
+                              for i in range(root.childCount):
+                                  child = root.getChildAtIndex(i)
+                                  if child:
+                                      yield from nodes(child, depth+1)
+                          except Exception:
+                              return
+                      tree = None
+                      for a in nodes(pyatspi.Registry.getDesktop(0)):
+                          try:
+                              if "Select a page to navigate" in (a.description or ""):
+                                  tree = a.queryTable()
+                                  break
+                          except Exception:
+                              pass
+                      if tree is None:
+                          print("UNVERIFIED: AT-SPI did not expose the thumbnail tree", flush=True)
+                      else:
+                          print("Thumbnail tree rows:", tree.nRows, flush=True)
+                          assert tree.nRows == 12, "Thumbnail count does not match page count"
+                          clicked = False
+                          for col in range(tree.nColumns):
+                              try:
+                                  cell = tree.getAccessibleAt(1, col)
+                                  bounds = cell.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                                  if bounds.width > 10 and bounds.height > 10 and bounds.x >= 0 and bounds.y >= 0:
+                                      subprocess.run(["xdotool", "mousemove", str(bounds.x + bounds.width//2),
+                                                      str(bounds.y + min(30, bounds.height//2)), "click", "1"], check=True)
+                                      clicked = True
+                                      break
+                              except Exception:
+                                  pass
+                          if clicked:
+                              wait_until(lambda: cursor.getPage() == 2,
+                                         "Click on second thumbnail did not navigate to page 2")
+                              print("PASS: clicking second thumbnail navigated to page 2", flush=True)
+                          else:
+                              print("UNVERIFIED: thumbnail row not reachable for automated click", flush=True)
+                  except ImportError:
+                      print("UNVERIFIED: pyatspi unavailable", flush=True)
+
+                  assert cursor.jumpToPage(10), "Could not navigate to page 10"
+                  assert cursor.getPage() == 10, "Not on page 10"
+                  time.sleep(4)
+                  screenshot("02-page-10.png")
+                  assert panel_open(), "Panel disappeared during navigation"
+                  dispatch.dispatch(url, ())
+                  wait_until(panel_closed, "Panel did not report a closed state")
+                  time.sleep(1)
+                  screenshot("03-panel-closed.png")
+                  dispatch.dispatch(url, ())
+                  wait_until(panel_open, "Panel did not reopen")
+                  time.sleep(2)
+                  screenshot("04-panel-reopened.png")
+                  print("PASS: navigate to page 10, close and reopen without crash", flush=True)
+                  dispatch.removeStatusListener(listener, url)
+                  assert not doc.isModified(), "Opening/rendering panel unexpectedly modified document"
+                  print("PASS: rendering left the document unmodified", flush=True)
+              finally:
+                  if doc is not None:
+                      try:
+                          doc.close(True)
+                      except Exception:
+                          pass
+                  if desktop is not None:
+                      try:
+                          desktop.terminate()
+                      except Exception:
+                          pass
+                  try:
+                      office.wait(timeout=20)
+                  except subprocess.TimeoutExpired:
+                      office.terminate()
+                      office.wait(timeout=10)
+          PY
+          # Use a window manager so docking geometry and screenshots resemble a real desktop.
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x900x24' bash -c \
+            'openbox >ci-logs/window-manager.log 2>&1 & /usr/bin/python3 -u "$RUNNER_TEMP/smoke.py"' \
+            2>&1 | tee ci-logs/smoke-test.log
+
+      - name: Retain build and runtime diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: writer-thumbnails-build-diagnostics
+          name: writer-thumbnails-desktop-diagnostics
           path: |
             ci-logs/
             config.log
             autogen.lastrun
           if-no-files-found: warn
-          retention-days: 5
+          retention-days: 14
