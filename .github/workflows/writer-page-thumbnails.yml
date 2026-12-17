@@ -1,0 +1,109 @@
+# Experimental Writer-only compilation for tdf#94175. No release/install.
+name: Writer thumbnails - native compile
+
+on:
+  push:
+    branches:
+      - test/writer-page-thumbnails
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: writer-thumbnails-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-writer:
+    if: github.repository == 'Renetrox/core'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      CC: gcc-13
+      CXX: g++-13
+    steps:
+      - name: Reclaim disk on disposable runner
+        shell: bash
+        run: |
+          df -h
+          # Only preinstalled SDKs unrelated to this job on a hosted runner.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/powershell
+          df -h
+
+      - name: Checkout experimental source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Check patched files and available resources
+        shell: bash
+        run: |
+          mkdir -p ci-logs
+          git rev-parse HEAD | tee ci-logs/revision.txt
+          git status --short
+          free -h
+          df -h
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          for path in (
+              'sw/uiconfig/swriter/ui/pagethumbnails.ui',
+              'sw/uiconfig/swriter/menubar/menubar.xml',
+              'officecfg/registry/data/org/openoffice/Office/UI/WriterCommands.xcu',
+          ):
+              ET.parse(path)
+              print('Valid XML:', path)
+          PY
+
+      - name: Install Linux build prerequisites
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+            if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+              sudo sed -i -E 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+            else
+              grep -hE '^deb[[:space:]]' /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null |
+                sed -E 's/^deb[[:space:]]/deb-src /' |
+                sudo tee /etc/apt/sources.list.d/libreoffice-build-sources.list >/dev/null
+            fi
+            sudo apt-get update
+            sudo apt-get -y --no-install-recommends build-dep libreoffice
+            sudo apt-get -y --no-install-recommends install gcc-13 g++-13 build-essential autoconf automake libtool make pkg-config ccache gperf bison flex nasm zip unzip python3 python3-dev libgtk-3-dev libfontconfig1-dev libxrandr-dev libkrb5-dev libcups2-dev libxslt1-dev xsltproc libxml2-utils
+            sudo apt-get clean
+            gcc-13 --version
+            g++-13 --version
+            df -h
+          } 2>&1 | tee ci-logs/dependencies.log
+
+      - name: Configure minimal desktop build
+        shell: bash
+        run: |
+          set -o pipefail
+          ./autogen.sh --without-java --disable-odk --without-help --disable-skia \
+            --disable-gtk4 --disable-qt5 --disable-qt6 --disable-kf5 --disable-kf6 \
+            --disable-gtk3-kde5 --disable-ccache --with-parallelism=3 \
+            2>&1 | tee ci-logs/configure.log
+          df -h
+
+      - name: Compile Writer and prerequisite modules
+        shell: bash
+        timeout-minutes: 300
+        run: |
+          set -o pipefail
+          make -j3 sw.allbuild 2>&1 | tee ci-logs/writer-build.log
+          df -h
+
+      - name: Retain build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: writer-thumbnails-build-diagnostics
+          path: |
+            ci-logs/
+            config.log
+            autogen.lastrun
+          if-no-files-found: warn
+          retention-days: 5
