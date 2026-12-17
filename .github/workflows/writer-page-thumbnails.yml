@@ -78,9 +78,14 @@ jobs:
           ./autogen.sh --without-java --disable-odk --without-help --disable-skia \
             --disable-gtk4 --disable-qt5 --disable-qt6 --disable-kf5 --disable-kf6 \
             --disable-gtk3-kde5 --disable-ccache --disable-compiler-plugins \
-            --enable-python=system --with-parallelism=3 \
+            --without-system-nss --enable-python=system --with-parallelism=3 \
             2>&1 | tee ci-logs/configure.log
           df -h
+      - name: Preflight XMLSec and bundled NSS
+        timeout-minutes: 45
+        run: |
+          set -o pipefail
+          make -j3 xmlsec.allbuild 2>&1 | tee ci-logs/xmlsec-build.log
       - name: Compile complete desktop (not just Writer library)
         timeout-minutes: 315
         run: |
