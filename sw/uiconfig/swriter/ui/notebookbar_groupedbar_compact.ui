@@ -3375,6 +3375,13 @@
       </object>
     </child>
     <child>
+      <object class="GtkMenuItem" id="MenuView-PageThumbnails">
+        <property name="visible">True</property>
+        <property name="can_focus">False</property>
+        <property name="action_name">.uno:PageThumbnails</property>
+      </object>
+    </child>
+    <child>
       <object class="GtkMenuItem" id="MenuView-StatusBarVisible">
         <property name="visible">True</property>
         <property name="can_focus">False</property>
