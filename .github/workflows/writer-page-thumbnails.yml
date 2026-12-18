@@ -112,6 +112,8 @@ jobs:
             SAL_USE_VCLPLUGIN=gtk3 ./program/soffice "-env:UserInstallation=file:///tmp/lo-writer-thumbnails-test-$UID" --writer
           Abra un documento de prueba. Menú View > Page Thumbnails (interfaz inglesa).
           Consulte el resultado del smoke test y sus capturas en los diagnósticos de Actions.
+          Prueba manual: escriba texto, pulse Enter y Ctrl+Enter, elimine el salto de página y cierre/reabra Page Thumbnails.
+          El panel debe seguir visible, actualizar el número de miniaturas y permitir reabrirse desde View.
           Si faltan bibliotecas del sistema, no instale ni sustituya archivos de /usr/lib manualmente.
           EOF
           mkdir -p "$RUNNER_TEMP/writer-bundle"
