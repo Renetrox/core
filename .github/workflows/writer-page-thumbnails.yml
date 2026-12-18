@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - test/writer-page-thumbnails
+      - test/writer-page-thumbnails-edit-regression
   workflow_dispatch:
 
 permissions:
@@ -108,7 +109,7 @@ jobs:
           Compilado para Debian 12 x86_64, interfaz GTK3/X11.
           No sustituye el LibreOffice del sistema. No usar con documentos originales importantes.
           Extraiga el .tar.zst en una carpeta propia. Desde esa carpeta:
-            ./program/soffice "-env:UserInstallation=file:///tmp/lo-writer-thumbnails-test-$UID" --writer
+            SAL_USE_VCLPLUGIN=gtk3 ./program/soffice "-env:UserInstallation=file:///tmp/lo-writer-thumbnails-test-$UID" --writer
           Abra un documento de prueba. Menú View > Page Thumbnails (interfaz inglesa).
           Consulte el resultado del smoke test y sus capturas en los diagnósticos de Actions.
           Si faltan bibliotecas del sistema, no instale ni sustituya archivos de /usr/lib manualmente.
@@ -335,6 +336,117 @@ jobs:
                   dispatch.removeStatusListener(listener, url)
                   assert not doc.isModified(), "Opening/rendering panel unexpectedly modified document"
                   print("PASS: rendering left the document unmodified", flush=True)
+
+                  # Regression: exercise the real View menu and edit a fresh Writer
+                  # document. The previous dispatch-only test did not enter text.
+                  import pyatspi
+
+                  def visible_node(predicate):
+                      for a in nodes(pyatspi.Registry.getDesktop(0)):
+                          try:
+                              if a.getState().contains(pyatspi.STATE_SHOWING) and predicate(a):
+                                  return a
+                          except Exception:
+                              continue
+                      return None
+
+                  def click_accessible(a):
+                      assert a.getState().contains(pyatspi.STATE_SENSITIVE), a.name + " is disabled"
+                      b = a.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                      assert b.width > 0 and b.height > 0 and b.x >= 0 and b.y >= 0, a.name
+                      subprocess.run(["xdotool", "mousemove", str(b.x + b.width//2),
+                                      str(b.y + b.height//2), "click", "1"], check=True)
+
+                  def menu_toggle():
+                      # Open the actual View menu and click its item, not UNO dispatch.
+                      def is_view(a):
+                          return (a.name or "").replace("_", "").strip() == "View" and a.getRole() == pyatspi.ROLE_MENU
+                      wait_until(lambda: visible_node(is_view) is not None, "View menu not visible")
+                      click_accessible(visible_node(is_view))
+                      def is_thumbnails(a):
+                          return (a.name or "").replace("_", "").strip() == "Page Thumbnails"
+                      wait_until(lambda: visible_node(is_thumbnails) is not None, "View > Page Thumbnails missing")
+                      click_accessible(visible_node(is_thumbnails))
+
+                  def visible_rows():
+                      a = visible_node(lambda a: "Select a page to navigate" in (a.description or ""))
+                      if a is None:
+                          return None
+                      try:
+                          return a.queryTable().nRows
+                      except Exception:
+                          return None
+
+                  def expect_rows(n):
+                      wait_until(lambda: visible_rows() == n and panel_open(),
+                                 "Expected %d visible thumbnails with enabled command" % n)
+                      # Check again after debounce, layout and dispatcher updates.
+                      time.sleep(2)
+                      assert visible_rows() == n and panel_open(), "Panel vanished or row count changed after layout"
+
+                  def keys(*args):
+                      subprocess.run(["xdotool", "key", "--clearmodifiers", *args], check=True)
+
+                  # Close the tested document (known unmodified) and start with a
+                  # clean, empty document, as in the reported failure.
+                  old_doc = doc
+                  doc = desktop.loadComponentFromURL("private:factory/swriter", "_blank", 0, ())
+                  assert doc is not None, "Could not create a new Writer document"
+                  old_doc.close(True)
+                  ctl = doc.getCurrentController()
+                  frame = ctl.getFrame()
+                  frame.getContainerWindow().setPosSize(0, 0, 1260, 860, 15)
+                  frame.getContainerWindow().setVisible(True)
+                  frame.activate()
+                  cursor = ctl.getViewCursor()
+                  dispatch = frame.queryDispatch(url, "", 0)
+                  assert dispatch is not None, "PageThumbnails missing in new document"
+                  listener = Listener()
+                  dispatch.addStatusListener(listener, url)
+                  # Persisted child-window visibility can vary between frames.
+                  wait_until(lambda: listener.enabled and isinstance(listener.state, bool),
+                             "PageThumbnails disabled in new document")
+                  if panel_open():
+                      menu_toggle()
+                      wait_until(panel_closed, "Could not close inherited panel from View")
+                  menu_toggle()
+                  expect_rows(1)
+                  screenshot("05-new-document-panel.png")
+
+                  # Type and press Enter in the document, rather than edit via UNO.
+                  # Explicitly focus the editor and verify that text really arrived.
+                  frame.getComponentWindow().setFocus()
+                  subprocess.run(["xdotool", "type", "--clearmodifiers", "Editing regression"], check=True)
+                  keys("Return")
+                  wait_until(lambda: "Editing regression" in doc.getText().getString(),
+                             "Keyboard input did not reach Writer")
+                  expect_rows(1)
+                  assert doc.isModified(), "Editing did not mark the document modified"
+                  print("PASS: panel stays visible and enabled after typing and Enter", flush=True)
+
+                  keys("ctrl+Return")
+                  wait_until(lambda: cursor.getPage() == 2, "Ctrl+Enter did not create a second page")
+                  expect_rows(2)
+                  screenshot("06-page-created.png")
+                  print("PASS: creating a page updates visible thumbnail rows", flush=True)
+
+                  # At the start of the new empty page, Backspace removes the break.
+                  keys("BackSpace")
+                  wait_until(lambda: cursor.getPage() == 1, "Backspace did not remove the page break")
+                  expect_rows(1)
+                  screenshot("07-page-deleted.png")
+                  print("PASS: deleting a page updates visible thumbnail rows", flush=True)
+
+                  menu_toggle()
+                  wait_until(lambda: panel_closed() and visible_rows() is None,
+                             "View menu did not close panel after editing")
+                  menu_toggle()
+                  expect_rows(1)
+                  screenshot("08-reopened-after-edit.png")
+                  print("PASS: View menu closes and reopens panel after editing", flush=True)
+                  dispatch.removeStatusListener(listener, url)
+                  # Synthetic document only; avoid a save prompt during CI cleanup.
+                  doc.setModified(False)
               finally:
                   if doc is not None:
                       try:
