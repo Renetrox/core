@@ -96,6 +96,8 @@ void SwView::InitInterface_Impl()
 {
     GetStaticInterface()->RegisterChildWindow(SwNavigatorWrapper::GetChildWindowId(), true); // SID_NAVIGATOR
     GetStaticInterface()->RegisterChildWindow(SID_QUICKFIND, false);
+    // Register the panel in Writer's view context as well as its module factory.
+    GetStaticInterface()->RegisterChildWindow(FN_PAGE_THUMBNAILS, false);
 
     GetStaticInterface()->RegisterChildWindow(::sfx2::sidebar::SidebarChildWindow::GetChildWindowId());
 
