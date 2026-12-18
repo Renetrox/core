@@ -377,7 +377,9 @@ SwPageThumbnailWrapper::SwPageThumbnailWrapper(vcl::Window* pParent, sal_uInt16 
     : SfxChildWindow(pParent, nId)
 {
     SetAlignment(SfxChildAlignment::LEFT);
-    SetHideNotDelete(false);
+    // Retain the panel on temporary context/visibility changes, like Quick Find
+    // and the Draw/Impress page panes. Explicit closing still uses SfxWorkWindow.
+    SetHideNotDelete(true);
     SetWindow(VclPtr<PageThumbnailPanel>::Create(rBindings, this, pParent, rInfo));
     rBindings.Invalidate(FN_PAGE_THUMBNAILS);
 }
