@@ -2260,6 +2260,13 @@
       </object>
     </child>
     <child>
+      <object class="GtkMenuItem" id="MenuView-PageThumbnails">
+        <property name="visible">True</property>
+        <property name="can-focus">False</property>
+        <property name="action-name">.uno:PageThumbnails</property>
+      </object>
+    </child>
+    <child>
       <object class="GtkMenuItem" id="MenuView-StatusBarVisible">
         <property name="visible">True</property>
         <property name="can-focus">False</property>
@@ -7780,6 +7787,16 @@
                               <object class="GtkToolButton" id="btNavigator">
                                 <property name="visible">True</property>
                                 <property name="action-name">.uno:Navigator</property>
+                              </object>
+                              <packing>
+                                <property name="expand">False</property>
+                                <property name="homogeneous">True</property>
+                              </packing>
+                            </child>
+                            <child>
+                              <object class="GtkToolButton" id="btNavigator-PageThumbnails">
+                                <property name="visible">True</property>
+                                <property name="action-name">.uno:PageThumbnails</property>
                               </object>
                               <packing>
                                 <property name="expand">False</property>
