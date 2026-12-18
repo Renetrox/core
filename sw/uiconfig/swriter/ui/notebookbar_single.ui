@@ -101,6 +101,15 @@
                       </packing>
                     </child>
                     <child>
+                      <object class="GtkToolButton" id="Files-PrintPreview-PageThumbnails">
+                        <property name="action_name">.uno:PageThumbnails</property>
+                      </object>
+                      <packing>
+                        <property name="expand">False</property>
+                        <property name="homogeneous">False</property>
+                      </packing>
+                    </child>
+                    <child>
                       <object class="GtkToolButton" id="Files-Print">
                         <property name="action_name">.uno:Print</property>
                       </object>
@@ -1588,6 +1597,16 @@
                               <object class="GtkToolButton" id="Default-PrintPreview">
                                 <property name="visible">True</property>
                                 <property name="action_name">.uno:PrintPreview</property>
+                              </object>
+                              <packing>
+                                <property name="expand">False</property>
+                                <property name="homogeneous">True</property>
+                              </packing>
+                            </child>
+                            <child>
+                              <object class="GtkToolButton" id="Default-PrintPreview-PageThumbnails">
+                                <property name="visible">True</property>
+                                <property name="action_name">.uno:PageThumbnails</property>
                               </object>
                               <packing>
                                 <property name="expand">False</property>
@@ -3227,6 +3246,16 @@
                               <object class="GtkToolButton" id="Table-PrintPreview1">
                                 <property name="visible">True</property>
                                 <property name="action_name">.uno:PrintPreview</property>
+                              </object>
+                              <packing>
+                                <property name="expand">False</property>
+                                <property name="homogeneous">True</property>
+                              </packing>
+                            </child>
+                            <child>
+                              <object class="GtkToolButton" id="Table-PrintPreview1-PageThumbnails">
+                                <property name="visible">True</property>
+                                <property name="action_name">.uno:PageThumbnails</property>
                               </object>
                               <packing>
                                 <property name="expand">False</property>
