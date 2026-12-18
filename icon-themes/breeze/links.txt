@@ -2885,3 +2885,8 @@ cmd/sc_switchformcontext.png cmd/sc_edit.png
 cmd/32/switchdrawingcontext.png cmd/32/starshapes.star5.png 
 cmd/lc_switchdrawingcontext.png cmd/lc_starshapes.star5.png
 cmd/sc_switchdrawingcontext.png cmd/sc_starshapes.star5.png
+
+# Writer page thumbnails (reuse the slide-sorter pictogram)
+cmd/sc_pagethumbnails.png cmd/sc_diamode.png
+cmd/lc_pagethumbnails.png cmd/lc_diamode.png
+cmd/32/pagethumbnails.png cmd/32/diamode.png
