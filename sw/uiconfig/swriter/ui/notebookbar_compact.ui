@@ -2402,6 +2402,7 @@
         <property name="visible">True</property>
         <property name="can_focus">False</property>
         <property name="action_name">.uno:PageThumbnails</property>
+        <property name="label" translatable="yes" context="MenuView-PageThumbnails|label">Page Thumbnails</property>
       </object>
     </child>
     <child>
@@ -8539,6 +8540,7 @@
                               <object class="GtkToolButton" id="View-Navigator-PageThumbnails">
                                 <property name="visible">True</property>
                                 <property name="action_name">.uno:PageThumbnails</property>
+                                <property name="label" translatable="yes" context="View-Navigator-PageThumbnails|label">Page Thumbnails</property>
                               </object>
                               <packing>
                                 <property name="expand">True</property>

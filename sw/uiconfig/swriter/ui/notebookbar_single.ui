@@ -103,6 +103,7 @@
                     <child>
                       <object class="GtkToolButton" id="Files-PrintPreview-PageThumbnails">
                         <property name="action_name">.uno:PageThumbnails</property>
+                        <property name="label" translatable="yes" context="Files-PrintPreview-PageThumbnails|label">Page Thumbnails</property>
                       </object>
                       <packing>
                         <property name="expand">False</property>
@@ -1607,6 +1608,7 @@
                               <object class="GtkToolButton" id="Default-PrintPreview-PageThumbnails">
                                 <property name="visible">True</property>
                                 <property name="action_name">.uno:PageThumbnails</property>
+                                <property name="label" translatable="yes" context="Default-PrintPreview-PageThumbnails|label">Page Thumbnails</property>
                               </object>
                               <packing>
                                 <property name="expand">False</property>
@@ -3256,6 +3258,7 @@
                               <object class="GtkToolButton" id="Table-PrintPreview1-PageThumbnails">
                                 <property name="visible">True</property>
                                 <property name="action_name">.uno:PageThumbnails</property>
+                                <property name="label" translatable="yes" context="Table-PrintPreview1-PageThumbnails|label">Page Thumbnails</property>
                               </object>
                               <packing>
                                 <property name="expand">False</property>
