@@ -319,10 +319,17 @@ IMPL_LINK_NOARG(PageThumbnailPanel, SelectPage, weld::ItemView&, void)
     const auto nPage = static_cast<sal_uInt16>(nIndex + 1);
     if (nPage > rShell.GetPageCount() || rShell.GetViewOptions()->getBrowseMode())
         return;
+    // Match the native Navigator: keep cursor scrolling from placing the
+    // target at the bottom of the viewport, then align its page to the top.
+    const bool bWasLocked = rShell.IsViewLocked();
+    rShell.LockView(true);
+    comphelper::ScopeGuard aRestoreView([&] { rShell.LockView(bWasLocked); });
     if (rShell.GotoPage(nPage, false))
     {
         m_nSelected = nPage;
         pView->GetEditWin().GrabFocus();
+        const Point aPageTop(pView->GetVisArea().Left(), rShell.GetPagePos(nPage).Y());
+        pView->SetVisArea(aPageTop);
     }
     else
     {
