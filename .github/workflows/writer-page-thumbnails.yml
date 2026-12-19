@@ -7,6 +7,7 @@ on:
     branches:
       - test/writer-page-thumbnails
       - test/writer-page-thumbnails-edit-regression
+      - test/writer-page-thumbnails-notebookbar
   workflow_dispatch:
 
 permissions:
@@ -67,6 +68,11 @@ jobs:
           import xml.etree.ElementTree as ET
           for path in (
               'sw/uiconfig/swriter/ui/pagethumbnails.ui',
+              'sw/uiconfig/swriter/ui/notebookbar.ui',
+              'sw/uiconfig/swriter/ui/notebookbar_compact.ui',
+              'sw/uiconfig/swriter/ui/notebookbar_groupedbar_full.ui',
+              'sw/uiconfig/swriter/ui/notebookbar_groupedbar_compact.ui',
+              'sw/uiconfig/swriter/ui/notebookbar_single.ui',
               'sw/uiconfig/swriter/menubar/menubar.xml',
               'officecfg/registry/data/org/openoffice/Office/UI/WriterCommands.xcu',
           ):
@@ -316,6 +322,8 @@ jobs:
                               wait_until(lambda: cursor.getPage() == 2,
                                          "Click on second thumbnail did not navigate to page 2")
                               print("PASS: clicking second thumbnail navigated to page 2", flush=True)
+                              time.sleep(2)
+                              screenshot("01b-thumbnail-page-2-alignment.png")
                           else:
                               print("UNVERIFIED: thumbnail row not reachable for automated click", flush=True)
                   except ImportError:
