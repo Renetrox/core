@@ -319,11 +319,8 @@ IMPL_LINK_NOARG(PageThumbnailPanel, SelectPage, weld::ItemView&, void)
     const auto nPage = static_cast<sal_uInt16>(nIndex + 1);
     if (nPage > rShell.GetPageCount() || rShell.GetViewOptions()->getBrowseMode())
         return;
-    // Match the native Navigator: keep cursor scrolling from placing the
-    // target at the bottom of the viewport, then align its page to the top.
-    const bool bWasLocked = rShell.IsViewLocked();
-    rShell.LockView(true);
-    comphelper::ScopeGuard aRestoreView([&] { rShell.LockView(bWasLocked); });
+    // Let Writer perform its normal cursor and viewport navigation first.
+    // Align only after the editor has received focus; do not lock scrolling.
     if (rShell.GotoPage(nPage, false))
     {
         m_nSelected = nPage;

@@ -257,6 +257,7 @@ jobs:
                   cursor = ctl.getViewCursor()
                   cursor.jumpToLastPage()
                   assert cursor.getPage() == 12, "Synthetic document must contain 12 pages"
+                  ctl.setPropertyValue("ZoomValue", 100)
                   cursor.jumpToFirstPage()
 
                   url = uno.createUnoStruct("com.sun.star.util.URL")
@@ -278,8 +279,8 @@ jobs:
                   screenshot("01-panel-open.png")
                   print("PASS: native command registered and panel open", flush=True)
 
-                  # Confirm click navigation when GTK exposes the page tree via AT-SPI.
-                  # If accessibility cannot locate the widget, record that as untested.
+                  # Test both cursor navigation and the visible document heading via AT-SPI.
+                  # Missing accessibility data is a test failure, not a skipped check.
                   try:
                       import pyatspi
                       def nodes(root, depth=0):
@@ -301,9 +302,29 @@ jobs:
                                   break
                           except Exception:
                               pass
-                      if tree is None:
-                          print("UNVERIFIED: AT-SPI did not expose the thumbnail tree", flush=True)
-                      else:
+                      def visible_heading_y(page):
+                          heading = f"PAGE {page} - THUMBNAIL TEST"
+                          for a in nodes(pyatspi.Registry.getDesktop(0)):
+                              try:
+                                  if not a.getState().contains(pyatspi.STATE_SHOWING):
+                                      continue
+                                  if a.getRole() not in (pyatspi.ROLE_PARAGRAPH, pyatspi.ROLE_TEXT, pyatspi.ROLE_HEADING):
+                                      continue
+                                  t = a.queryText()
+                                  if t.getText(0, t.characterCount).strip() != heading:
+                                      continue
+                                  bounds = a.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                                  if bounds.width > 0 and bounds.height > 0 and bounds.y >= 0:
+                                      return bounds.y
+                              except Exception:
+                                  pass
+                          return None
+                      assert tree is not None, "AT-SPI did not expose the thumbnail tree"
+                      wait_until(lambda: visible_heading_y(1) is not None,
+                                 "Page 1 heading must be visible before the click")
+                      first_y = visible_heading_y(1)
+                      assert visible_heading_y(2) is None, "Page 2 already visible before click"
+                      if tree is not None:
                           print("Thumbnail tree rows:", tree.nRows, flush=True)
                           assert tree.nRows == 12, "Thumbnail count does not match page count"
                           clicked = False
@@ -321,13 +342,19 @@ jobs:
                           if clicked:
                               wait_until(lambda: cursor.getPage() == 2,
                                          "Click on second thumbnail did not navigate to page 2")
-                              print("PASS: clicking second thumbnail navigated to page 2", flush=True)
+                              wait_until(lambda: visible_heading_y(2) is not None
+                                         and visible_heading_y(1) is None,
+                                         "Cursor changed but page 2 did not scroll into view")
+                              wait_until(lambda: visible_heading_y(2) is not None
+                                         and abs(visible_heading_y(2) - first_y) <= 100,
+                                         "Page 2 heading did not align near the top of the viewport")
+                              print("PASS: clicking second thumbnail navigated and visibly aligned page 2", flush=True)
                               time.sleep(2)
                               screenshot("01b-thumbnail-page-2-alignment.png")
                           else:
-                              print("UNVERIFIED: thumbnail row not reachable for automated click", flush=True)
-                  except ImportError:
-                      print("UNVERIFIED: pyatspi unavailable", flush=True)
+                              raise AssertionError("Thumbnail row not reachable for automated click")
+                  except ImportError as exc:
+                      raise AssertionError("AT-SPI required for visual navigation regression") from exc
 
                   assert cursor.jumpToPage(10), "Could not navigate to page 10"
                   assert cursor.getPage() == 10, "Not on page 10"
